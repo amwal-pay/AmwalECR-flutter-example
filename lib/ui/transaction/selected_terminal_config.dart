@@ -40,7 +40,7 @@ class SelectedTerminalConfig {
   bool get hashKeyConfigured => ecrConfig.secureHashKey.isNotEmpty;
 
   /// Wi‑Fi, USB cable or the payment app on this device — all three use the
-  /// Wi-Fi signing key and the same protocol.
+  /// signing key and the same protocol.
   bool get usesLocalTerminal => usesLan || usesUsbCable || usesPaymentApp;
 
   static SelectedTerminalConfig resolve({

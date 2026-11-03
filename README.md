@@ -2,7 +2,7 @@
 
 A working till built on [`amwal_ecr`](https://github.com/amwal-pay/amwal-ecr-flutter): register the terminals you own, pick one, and run sale, void, refund, inquiry, e-receipt, close receipt, and manual settlement against it — and, app to app, print a receipt image on the terminal's printer. It runs on Android, iOS and Windows. Card data stays on the terminal.
 
-It uses `amwal_ecr` **0.5.0** from a sibling checkout, with `ecr-sdk` **1.0.11** on Android and `AmwalECR` **0.3.0** on iOS. Register a terminal, pick it, run the operation, then read the result. It is the same app as `amwal-ecr-flutter/example` and follows the Android sample till; read it as much as run it — it is the reference for how the package is used.
+It uses `amwal_ecr` **0.5.0** from a sibling checkout. The checked-in native config builds the sibling `ECR-simulator` module and the sibling `AmwalECR` CocoaPods checkout. The same two files switch that to Maven Central and CocoaPods trunk — see [Native SDK](#native-sdk). Register a terminal, pick it, run the operation, then read the result. It is the same app as `amwal-ecr-flutter/example` and follows the Android sample till; read it as much as run it — it is the reference for how the package is used.
 
 Launcher name: **ECR Flutter**.
 
@@ -296,11 +296,12 @@ switch (receipt) {
 
 <a id="close-receipt"></a>
 
-In the app: **Close receipt** is a button on the result, beside Close. It clears the terminal's screen; Close only dismisses the app's dialog. Wi-Fi and USB only. The terminal also puts its receipt away by itself 15 seconds after it appears; this clears it sooner.
+In the app: **Close receipt** is a button on the result, beside Close. It clears the terminal's screen; Close only dismisses the app's dialog. Wi-Fi, USB, and Web Service. Web Service needs the sale, void, or refund reference and posts `/Ecr/closeReceipt`. A settlement result has no such reference, so the button says so and sends nothing. The terminal also puts its receipt away by itself 15 seconds after it appears; this clears it sooner.
 
 ```dart
 // From the cashier's Close receipt button, once they are finished with the sale.
-switch (await terminal.closeReceipt()) {
+// Web Service needs that sale / void / refund reference. Wi-Fi ignores it.
+switch (await terminal.closeReceipt(originalMerchantReference: saleReference)) {
   case EcrReceiptClosedIdle():
     break;                                           // the terminal is on its idle screen
   case EcrReceiptClosedRefused(:final String reason):
@@ -312,7 +313,7 @@ switch (await terminal.closeReceipt()) {
 
 ### Manual settlement
 
-In the app: **Manual settlement** is a button under Start transaction (Wi-Fi, USB, and app to app). It asks you to confirm — the terminal does not — then shows the batch totals. The terminal prints the settlement receipt when its profile prints, and puts the summary away after 15 seconds.
+In the app: **Manual settlement** is a button under Start transaction (Wi-Fi, USB, app to app, and Web Service). It asks you to confirm — the terminal does not — then shows the batch totals. The terminal prints the settlement receipt when its profile prints, and puts the summary away after 15 seconds. Web Service posts `/Ecr/settle`.
 
 ```dart
 if (!await confirm('Settle the terminal now? It closes the current batch.')) return;
@@ -459,7 +460,8 @@ flutter run -d windows \
 | Web Service | ✔ | ✔ | ✔ |
 | USB cable | ✔ | ✘ | ✘ |
 | App to app, Print receipt | ✔ | ✘ | ✘ |
-| Manual settlement | ✔ | ✘ | ✔ Wi-Fi |
+| Close receipt | ✔ Wi-Fi, USB, Web Service | ✔ Wi-Fi, Web Service | ✔ Wi-Fi, Web Service |
+| Manual settlement | ✔ | ✔ Wi-Fi, Web Service | ✔ Wi-Fi, Web Service |
 | Bluetooth | ✘ | ✘ | ✘ |
 
 ---
@@ -499,14 +501,20 @@ flutter build windows --release
 :: Output under build\windows\x64\runner\Release\
 ```
 
-## Native SDK pins
+## Native SDK
 
-| Host | File | Setting |
+<a id="native-sdk"></a>
+
+This app's files choose the native SDK. They override the plugin defaults.
+
+| | Local checkout | Published |
 |---|---|---|
-| Android `ecr-sdk` | the plugin's `amwal-ecr-flutter/android/gradle.properties` | **1.0.11** (`ecrSdkDependency` in this app's `android/gradle.properties` may be `maven` or `project`) |
-| iOS `AmwalECR` | `ios/ecr_sdk.properties` | `ecrSdkVersion=0.3.0` |
+| Android | `android/gradle.properties` → `ecrSdkDependency=project` | `ecrSdkDependency=maven` and `ecrSdkVersion=1.0.11` |
+| iOS | `ios/ecr_sdk.properties` → `ecrSdkDependency=project` | `ecrSdkDependency=cocoapods` and `ecrSdkVersion=0.3.0` |
 
-Paths assume `AmwalECR-iOS-CocoaPods`, `AmwalECR-iOS-SPM`, and `ECR-simulator` sit beside this repository. Set `ecrSdkDependency=cocoapods` (or `spm`) to use a published `AmwalECR`. The package's own documentation is in [`amwal-ecr-flutter/doc`](https://github.com/amwal-pay/amwal-ecr-flutter/tree/main/doc).
+Local paths are relative to each file and expect `ECR-simulator` and `AmwalECR-iOS-CocoaPods` beside this repository. After an iOS change, run `pod install` in `ios/`. Android picks up the property on the next build. A one-off iOS run without editing the file: `ECR_SDK_DEPENDENCY=cocoapods flutter run`.
+
+`maven` resolves `com.amwal-pay:ecr-sdk` from Maven Central, and from the local Maven repo if you have run `publishToMavenLocal` in `ECR-simulator`. `cocoapods` resolves `AmwalECR` from CocoaPods trunk through the plugin podspec. The package's own documentation is in [`amwal-ecr-flutter/doc`](https://github.com/amwal-pay/amwal-ecr-flutter/tree/main/doc).
 
 ## Codemagic
 
