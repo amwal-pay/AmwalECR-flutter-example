@@ -470,6 +470,7 @@ class TransactionController extends ChangeNotifier {
         EcrTransactionType.sale => await terminal.sale(
             request.amount!,
             merchantReference: request.merchantReference,
+            customFields: request.customFields,
           ),
         EcrTransactionType.voidTransaction => await terminal.voidTransaction(
             request.receiptNumber,

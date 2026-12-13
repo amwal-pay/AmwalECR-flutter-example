@@ -24,7 +24,7 @@ flutter run -d ios
 flutter run -d windows   # on a Windows machine only
 ```
 
-For a published package, replace the path with `amwal_ecr: 0.5.0` and run `flutter pub get`. Windows needs Visual Studio's **C++ ATL**; see [Windows](#windows).
+For a published package, replace the path with `amwal_ecr: 0.6.0` and run `flutter pub get`. Windows needs Visual Studio's **C++ ATL**; see [Windows](#windows).
 
 ## Open a session
 
