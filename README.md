@@ -163,6 +163,8 @@ switch (result) {
 }
 ```
 
+The terminal keeps the result screen up for 15 seconds, then goes back to idle. In the app, **Result screen (seconds)** (1 to 60, blank for the terminal's default) chooses another time for a sale, void or refund, and **Manual settlement** uses it for the settlement summary. It is hidden for an app-to-app terminal, which does not carry it (the payment app keeps its own 15 seconds). In code, pass `receiptTimeout`: `terminal.sale(amount, merchantReference: reference, receiptTimeout: 30)`. A value outside 1 to 60 throws `EcrArgumentError` before anything is sent.
+
 ### Void
 
 In the app: choose **Void**, enter the sale's receipt number. The amount field is dimmed: a void takes the sale's full amount. No card.
