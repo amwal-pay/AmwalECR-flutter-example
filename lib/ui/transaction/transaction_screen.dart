@@ -44,6 +44,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
   final TextEditingController _receiptNumber = TextEditingController();
   final TextEditingController _originalReference = TextEditingController();
   final TextEditingController _merchantReference = TextEditingController();
+  final TextEditingController _receiptTimeout = TextEditingController();
   final TextEditingController _originalTerminalId = TextEditingController();
   final TextEditingController _originalDate = TextEditingController();
 
@@ -70,6 +71,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     _receiptNumber.dispose();
     _originalReference.dispose();
     _merchantReference.dispose();
+    _receiptTimeout.dispose();
     _originalTerminalId.dispose();
     _originalDate.dispose();
     for (final _CustomFieldRow row in _customFieldRows) {
@@ -288,6 +290,15 @@ class _TransactionScreenState extends State<TransactionScreen> {
   /// Asks the cashier before settling: the terminal starts as soon as it is
   /// asked and does not ask again.
   Future<void> _confirmSettlement() async {
+    // The summary stays up as long as a receipt would: the same field.
+    final String? timeoutError =
+        TransactionFormState.receiptTimeoutErrorOf(_receiptTimeout.text);
+    if (timeoutError != null) {
+      setState(() => _form = _form.copyWith(
+            errors: FormErrors(receiptTimeout: timeoutError),
+          ));
+      return;
+    }
     final String name = _terminal?.name ?? 'the terminal';
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -311,7 +322,12 @@ class _TransactionScreenState extends State<TransactionScreen> {
         ],
       ),
     );
-    if (confirmed == true) await _controller.startSettlement();
+    if (confirmed == true) {
+      await _controller.startSettlement(
+        receiptTimeout:
+            TransactionFormState.receiptTimeoutSeconds(_receiptTimeout.text),
+      );
+    }
   }
 
   void _dismissResult() {
@@ -350,6 +366,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     // pasted and tapped Start before onChanged fired.
     _form = _form.copyWith(
       merchantReference: _merchantReference.text,
+      receiptTimeout: _receiptTimeout.text,
       originalReference: _originalReference.text,
       receiptNumber: _receiptNumber.text,
       originalTerminalId: _originalTerminalId.text,
@@ -428,6 +445,31 @@ class _TransactionScreenState extends State<TransactionScreen> {
                       'Optional. Your order or basket id; leave blank to auto-generate',
                   border: const OutlineInputBorder(),
                   errorText: _form.errors.merchantReference,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            if (_form.showReceiptTimeout) ...<Widget>[
+              TextField(
+                key: const Key('receiptTimeout'),
+                enabled: !busy,
+                controller: _receiptTimeout,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(2),
+                ],
+                onChanged: (String value) =>
+                    _form = _form.copyWith(receiptTimeout: value),
+                decoration: InputDecoration(
+                  labelText: 'Result screen (seconds)',
+                  helperText: 'Optional, ${EcrReceiptTimeout.minSeconds}–'
+                      '${EcrReceiptTimeout.maxSeconds}. Blank keeps the '
+                      "terminal's ${EcrReceiptTimeout.defaultSeconds} s. "
+                      'Settlement uses it too',
+                  border: const OutlineInputBorder(),
+                  errorText: _form.errors.receiptTimeout,
                 ),
               ),
               const SizedBox(height: 16),
