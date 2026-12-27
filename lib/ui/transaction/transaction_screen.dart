@@ -48,7 +48,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
   final TextEditingController _originalTerminalId = TextEditingController();
   final TextEditingController _originalDate = TextEditingController();
 
-  /// One row per custom receipt field, held for the same reason as the
+  /// One row per custom field, held for the same reason as the
   /// controllers above.
   final List<_CustomFieldRow> _customFieldRows = <_CustomFieldRow>[];
 
@@ -498,6 +498,10 @@ class _TransactionScreenState extends State<TransactionScreen> {
                 errorText: _form.errors.customFields,
                 onAdd: _addCustomField,
                 onRemove: _removeCustomField,
+                printAt: _form.printAt,
+                onPrintAtChanged: (EcrPrintAt? printAt) => setState(
+                  () => _form = _form.copyWith(printAt: printAt),
+                ),
               ),
               const SizedBox(height: 16),
             ],
@@ -778,8 +782,9 @@ class _CustomFieldRow {
   }
 }
 
-/// A sale's custom receipt fields: up to [EcrCustomField.maxFields] label /
-/// value rows, printed on the terminal's receipt in this order.
+/// A sale's custom fields: up to [EcrCustomField.maxFields] label / value
+/// rows, shown by the terminal in this order, and one "shown on" setting for
+/// all of them — the card screen (the default), the receipt, or both.
 class _CustomFieldsEditor extends StatelessWidget {
   const _CustomFieldsEditor({
     required this.rows,
@@ -787,6 +792,8 @@ class _CustomFieldsEditor extends StatelessWidget {
     required this.errorText,
     required this.onAdd,
     required this.onRemove,
+    required this.printAt,
+    required this.onPrintAtChanged,
   });
 
   final List<_CustomFieldRow> rows;
@@ -794,6 +801,24 @@ class _CustomFieldsEditor extends StatelessWidget {
   final String? errorText;
   final VoidCallback onAdd;
   final void Function(int index) onRemove;
+
+  /// Where the terminal shows every field; null sends no `printAt`.
+  final EcrPrintAt? printAt;
+  final ValueChanged<EcrPrintAt?> onPrintAtChanged;
+
+  static const List<EcrPrintAt?> _printAtChoices = <EcrPrintAt?>[
+    null,
+    EcrPrintAt.cardScreen,
+    EcrPrintAt.receipt,
+    EcrPrintAt.both,
+  ];
+
+  static String _printAtLabel(EcrPrintAt? printAt) => switch (printAt) {
+        null => 'Default (card screen)',
+        EcrPrintAt.cardScreen => 'Card screen',
+        EcrPrintAt.receipt => 'Receipt',
+        EcrPrintAt.both => 'Both',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -807,7 +832,7 @@ class _CustomFieldsEditor extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                'Custom receipt fields (${rows.length}/${EcrCustomField.maxFields})',
+                'Custom fields (${rows.length}/${EcrCustomField.maxFields})',
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -820,9 +845,30 @@ class _CustomFieldsEditor extends StatelessWidget {
           ],
         ),
         Text(
-          'Optional. Printed on the terminal receipt, in this order.',
+          'Optional. Shown by the terminal in this order, all in one place.',
           style: theme.textTheme.bodySmall,
         ),
+        // A setting for the fields there are, so offered once there is one.
+        if (rows.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          DropdownButtonFormField<EcrPrintAt?>(
+            key: const Key('customFieldsPrintAt'),
+            initialValue: printAt,
+            decoration: const InputDecoration(
+              labelText: 'Custom fields shown on',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: <DropdownMenuItem<EcrPrintAt?>>[
+              for (final EcrPrintAt? choice in _printAtChoices)
+                DropdownMenuItem<EcrPrintAt?>(
+                  value: choice,
+                  child: Text(_printAtLabel(choice)),
+                ),
+            ],
+            onChanged: enabled ? onPrintAtChanged : null,
+          ),
+        ],
         for (int i = 0; i < rows.length; i++)
           Padding(
             padding: const EdgeInsets.only(top: 8),
