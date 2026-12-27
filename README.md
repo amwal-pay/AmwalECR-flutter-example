@@ -165,6 +165,32 @@ switch (result) {
 
 The terminal keeps the result screen up for 15 seconds, then goes back to idle. In the app, **Result screen (seconds)** (1 to 60, blank for the terminal's default) chooses another time for a sale, void or refund, and **Manual settlement** uses it for the settlement summary. In code, pass `receiptTimeout`: `terminal.sale(amount, merchantReference: reference, receiptTimeout: 30)`. A value outside 1 to 60 throws `EcrArgumentError` before anything is sent.
 
+#### Custom fields
+
+A sale can carry up to 10 labelled fields — a table number, a waiter, a loyalty id — that the terminal shows as `Label: Value`, in the order given. Where they appear is one setting for all of them, the sale's `printAt`: under the amount on the terminal's card-reading screen (`EcrPrintAt.cardScreen`, `1`), on the receipt just above the MERCHANT COPY / CUSTOMER COPY label (`EcrPrintAt.receipt`, `2`), or both (`EcrPrintAt.both`, `3`). Leave it null and no `printAt` is sent: the terminal shows them on the card screen only. On the card screen long values wrap and a long list scrolls, with the amount always in view; Arabic and English both work. With no fields the sale looks as it always has, and `printAt` is not sent.
+
+In the app: **Add field** under the amount adds a label/value row; once there is one, **Custom fields shown on** picks **Default (card screen)**, **Card screen**, **Receipt** or **Both**. Not offered for an app-to-app terminal, which does not carry them.
+
+```dart
+await terminal.sale(
+  EcrAmount.parse('1.234'),
+  merchantReference: reference,
+  customFields: const <EcrCustomField>[
+    EcrCustomField(label: 'Table', value: '12'),
+    EcrCustomField(label: 'Waiter', value: 'Ali'),
+  ],
+  printAt: EcrPrintAt.both,   // leave out for the card screen only
+);
+```
+
+On the wire (Wi-Fi, USB cable and Web Service) they are the request's `customField`: a signed string holding a JSON object, `printAt` first and only when set, then `fields`, whose entries are exactly `label` and `value`:
+
+```json
+"customField": "{\"printAt\":3,\"fields\":[{\"label\":\"Table\",\"value\":\"12\"},{\"label\":\"Waiter\",\"value\":\"Ali\"}]}"
+```
+
+The package checks them before sending — at most 10, a label of 1 to 50 characters after trimming (labels may repeat), a value of up to 250, no `&`, `=` or line break — and throws `EcrArgumentError` naming the field and the rule. A terminal that still refuses the field answers response code `30` and starts nothing.
+
 ### Void
 
 In the app: choose **Void**, enter the sale's receipt number. The amount field is dimmed: a void takes the sale's full amount. No card.
